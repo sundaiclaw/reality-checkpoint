@@ -1,0 +1,16 @@
+{
+  "name": "reality-checkpoint",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.4",
+    "express": "^4.21.2",
+    "jsdom": "^26.0.0",
+    "marked": "^15.0.7"
+  }
+}

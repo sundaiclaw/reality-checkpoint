@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reality Checkpoint</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: dark; --bg:#07111f; --panel:#0d1b2a; --line:#20324a; --text:#eaf2ff; --muted:#9fb0c8; --accent:#72e6ff; --good:#4ade80; --warn:#fbbf24; --bad:#fb7185; }
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,sans-serif;background:radial-gradient(circle at top,#123054 0,#07111f 48%,#050b14 100%);color:var(--text)}
+    .wrap{max-width:1100px;margin:0 auto;padding:32px 20px 80px}.hero{display:grid;grid-template-columns:1.2fr .8fr;gap:24px;align-items:start}.card,.panel{background:rgba(13,27,42,.82);backdrop-filter:blur(14px);border:1px solid rgba(114,230,255,.12);border-radius:24px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+    .card{padding:28px}.eyebrow{display:inline-flex;gap:8px;align-items:center;padding:8px 12px;border:1px solid rgba(114,230,255,.18);border-radius:999px;color:var(--accent);font-size:13px;font-weight:700;background:rgba(114,230,255,.07)}
+    h1{font-size:56px;line-height:1;margin:16px 0 14px} p.lead{font-size:18px;color:var(--muted);line-height:1.6;margin:0}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}.mini{padding:16px;border-radius:18px;background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06)}
+    textarea{width:100%;min-height:240px;background:#06101c;color:var(--text);border:1px solid var(--line);border-radius:18px;padding:18px;font:inherit;resize:vertical}.actions{display:flex;gap:12px;align-items:center;margin-top:16px;flex-wrap:wrap}
+    button{background:linear-gradient(135deg,#72e6ff,#5b9cff);color:#03111b;border:none;border-radius:14px;padding:14px 18px;font:700 15px Inter,sans-serif;cursor:pointer} button:disabled{opacity:.55;cursor:wait}
+    .ghost{color:var(--muted);font-size:14px}.results{display:grid;grid-template-columns:.7fr 1.3fr;gap:20px;margin-top:24px}.score{font-size:68px;font-weight:800}.badge{display:inline-flex;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700;margin-bottom:10px}.high{background:rgba(251,113,133,.16);color:var(--bad)}.medium{background:rgba(251,191,36,.16);color:var(--warn)}.low{background:rgba(74,222,128,.16);color:var(--good)}
+    .claim{padding:14px;border:1px solid rgba(255,255,255,.06);border-radius:16px;margin-bottom:12px;background:rgba(255,255,255,.02)} .muted{color:var(--muted)}
+    .markdown{line-height:1.7}.markdown h1,.markdown h2,.markdown h3{margin-top:1.2em}.markdown code{background:#06101c;padding:2px 6px;border-radius:6px}
+    ul{padding-left:20px}
+    @media (max-width:900px){.hero,.results{grid-template-columns:1fr}h1{font-size:42px}.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="card">
+        <div class="eyebrow">Reality Checkpoint · AI overclaim detector</div>
+        <h1>Catch the bluff before it ships.</h1>
+        <p class="lead">Paste an AI-generated project update, launch note, or agent status report. Reality Checkpoint scores how trustworthy it sounds, flags risky claims, and gives you a proof checklist before you believe the hype.</p>
+        <div class="grid">
+          <div class="mini"><strong>Trust score</strong><div class="muted">0-100 confidence meter for how grounded the update is.</div></div>
+          <div class="mini"><strong>Risky claims</strong><div class="muted">Find vague success claims, missing evidence, and hidden assumptions.</div></div>
+          <div class="mini"><strong>Proof checklist</strong><div class="muted">Get the exact checks you should run next.</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Try it with something messy</h3>
+        <p class="muted">Example: “The agent fully shipped the fix, tests probably pass, deploy should be live, and the OAuth bug is solved.”</p>
+        <textarea id="input">We finished the migration and everything should be working now. The agent said all tests passed locally, deployment likely succeeded, and the billing webhook bug is fixed. We also improved latency a lot. I haven't checked the logs yet, but the customer issue is probably resolved.</textarea>
+        <div class="actions">
+          <button id="run">Analyze reality</button>
+          <span class="ghost" id="status">Waiting for input.</span>
+        </div>
+      </div>
+    </section>
+    <section class="results" id="results" hidden>
+      <div class="panel card">
+        <div class="muted">Trust score</div>
+        <div class="score" id="score">--</div>
+        <h3 id="headline"></h3>
+        <p class="muted" id="summary"></p>
+        <div>
+          <h4>Missing checks</h4>
+          <ul id="checks"></ul>
+        </div>
+        <div>
+          <h4>Next actions</h4>
+          <ul id="actions"></ul>
+        </div>
+      </div>
+      <div class="panel card">
+        <h3>Risky claims</h3>
+        <div id="claims"></div>
+        <h3>Full report</h3>
+        <div id="report" class="markdown"></div>
+      </div>
+    </section>
+  </div>
+  <script type="module">
+    import { marked } from 'https://esm.sh/marked@15';
+    import DOMPurify from 'https://esm.sh/dompurify@3.2.4';
+    const input = document.getElementById('input');
+    const run = document.getElementById('run');
+    const status = document.getElementById('status');
+    const results = document.getElementById('results');
+    const score = document.getElementById('score');
+    const headline = document.getElementById('headline');
+    const summary = document.getElementById('summary');
+    const claims = document.getElementById('claims');
+    const checks = document.getElementById('checks');
+    const actions = document.getElementById('actions');
+    const report = document.getElementById('report');
+    const badgeClass = risk => risk === 'high' ? 'high' : risk === 'medium' ? 'medium' : 'low';
+    run.addEventListener('click', async () => {
+      run.disabled = true;
+      status.textContent = 'Interrogating the claims…';
+      try {
+        const res = await fetch('/api/analyze', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ text: input.value }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.details || data.error || 'Analysis failed');
+        results.hidden = false;
+        score.textContent = data.trustScore ?? '--';
+        headline.textContent = data.headline || 'Analysis complete';
+        summary.textContent = data.summary || '';
+        claims.innerHTML = (data.riskyClaims || []).map(item => `
+          <div class="claim">
+            <div class="badge ${badgeClass(item.risk)}">${item.risk || 'unknown'} risk</div>
+            <div><strong>${item.claim || 'Unnamed claim'}</strong></div>
+            <p class="muted">${item.why || ''}</p>
+            <p><strong>Proof needed:</strong> ${item.proofNeeded || ''}</p>
+          </div>`).join('');
+        checks.innerHTML = (data.missingChecks || []).map(x => `<li>${x}</li>`).join('');
+        actions.innerHTML = (data.nextActions || []).map(x => `<li>${x}</li>`).join('');
+        report.innerHTML = DOMPurify.sanitize(marked.parse(data.markdownReport || ''));
+        status.textContent = 'Analysis complete.';
+      } catch (err) {
+        status.textContent = `Error: ${err.message}`;
+      } finally {
+        run.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
